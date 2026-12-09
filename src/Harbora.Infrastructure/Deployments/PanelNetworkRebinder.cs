@@ -60,6 +60,18 @@ public sealed class PanelNetworkRebinder(
             var engines = scope.ServiceProvider.GetRequiredService<IServerEngineFactory>();
             var opt = options.Value;
 
+            // The platform mail server's network and HTTPS route, when it runs on this host, are lost
+            // the same way and restored the same way. Before the app rebinding below, which returns
+            // early when no app is deployed here. Optional, so a host without mail wiring still starts.
+            if (scope.ServiceProvider.GetService<Mail.MailIngress>() is { } mailIngress)
+            {
+                try { await mailIngress.SyncAsync(db, ct); }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    log.LogWarning(e, "The mail server's network and HTTPS route could not be restored.");
+                }
+            }
+
             // Unfiltered: this runs at startup with no session, and a filtered read would find no
             // apps and silently rebind nothing at all — the exact trap this platform has fallen into
             // before with a background reader.

@@ -167,6 +167,17 @@ public sealed class NotificationTemplateCatalog : INotificationTemplateCatalog
         // "field missing" case to degrade gracefully from the way the other templates' Get() calls do.
         AlertEvent.PlatformAnnouncement => (d.Get("TitleFa"), d.Get("BodyFa")),
 
+        // Raised by MailPlatformService.CheckDomainAsync, from the page's button or the background
+        // verifier. Problems carries the Persian verdicts already worded by MailDnsDiagnosis.
+        AlertEvent.MailDomainActivated => (
+            $"دامنه‌ی ایمیل فعال شد: {d.Get("Domain")}",
+            $"مالکیت «{d.Get("Domain")}» ثابت شد و دامنه فعال است. حالا می‌توانی صندوق بسازی و بعد " +
+            "رکوردهای MX، SPF، DKIM و DMARC را که در صفحه‌ی ایمیل نشان داده شده اضافه کنی."),
+
+        AlertEvent.MailDomainDnsProblem => (
+            $"مشکل DNS ایمیل: {d.Get("Domain")}",
+            $"رکوردهایی که ایمیل «{d.Get("Domain")}» به آن‌ها نیاز دارد دیگر درست نیستند.\n\n{d.Get("ProblemsFa")}"),
+
         // Test (a synchronous, unlocalised ping — see NotificationService.DispatchSafe) and any future
         // member appended without a same-day template both land here rather than throwing: a reader
         // still gets a notification, and NotificationTemplateCensusTests is what notices the gap.
@@ -219,6 +230,15 @@ public sealed class NotificationTemplateCatalog : INotificationTemplateCatalog
             $"environment \"{d.Get("EnvironmentName")}\" is waiting for a second person to approve it."),
 
         AlertEvent.PlatformAnnouncement => (d.Get("Title"), d.Get("Body")),
+
+        AlertEvent.MailDomainActivated => (
+            $"Mail domain active: {d.Get("Domain")}",
+            $"Ownership of \"{d.Get("Domain")}\" is proven and the domain is active. You can create " +
+            "mailboxes now, then add the MX, SPF, DKIM and DMARC records shown on the Email page."),
+
+        AlertEvent.MailDomainDnsProblem => (
+            $"Mail DNS problem: {d.Get("Domain")}",
+            $"Records that mail for \"{d.Get("Domain")}\" depends on are no longer correct.\n\n{d.Get("Problems")}"),
 
         _ => ($"Event: {d.Type}", "")
     };

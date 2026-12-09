@@ -31,11 +31,19 @@ public sealed class MailController(
         var server = await db.MailServers.IgnoreQueryFilters().AsNoTracking()
             .FirstOrDefaultAsync(x => x.IsActive, ct);
         var origin = server is null ? null : await db.Servers.IgnoreQueryFilters().AsNoTracking()
-            .Where(x => x.Id == server.ServerId).Select(x => x.Hostname).FirstOrDefaultAsync(ct);
+            .Where(x => x.Id == server.ServerId).Select(x => new { x.Hostname, x.IsLocal }).FirstOrDefaultAsync(ct);
+        IReadOnlyList<MailServerCheckLine>? checks = null;
+        if (canManage && TempData["MailServerChecks"] is string stored)
+        {
+            try { checks = System.Text.Json.JsonSerializer.Deserialize<List<MailServerCheckLine>>(stored); }
+            catch (System.Text.Json.JsonException) { checks = null; }
+        }
         return View(new MailPageViewModel
         {
             Server = server,
-            MailOriginHost = origin,
+            MailOriginHost = origin?.Hostname,
+            ServerIsLocal = origin?.IsLocal ?? false,
+            ServerChecks = checks,
             Domains = await db.MailDomains.Include(x => x.Mailboxes)
                 .Where(x => x.WorkspaceId == WorkspaceId)
                 .OrderBy(x => x.Domain).ToListAsync(ct),
@@ -51,7 +59,7 @@ public sealed class MailController(
     [ValidateAntiForgeryToken]
     [Authorize(Policy = Capabilities.PlatformManage)]
     public async Task<IActionResult> Provision(
-        Guid serverId, string hostname, string apiBaseUrl, string? image,
+        Guid serverId, string hostname, string? apiBaseUrl, string? image,
         string? adminUser, string? adminPassword, string? domainRate,
         string? mailboxRate, int maxDomains, int maxMailboxes, CancellationToken ct)
     {
@@ -63,11 +71,11 @@ public sealed class MailController(
         }
 
         var result = await mail.ProvisionAsync(
-            serverId, hostname, apiBaseUrl, image ?? "", adminUser ?? "admin", adminPassword,
+            serverId, hostname, apiBaseUrl ?? "", image ?? "", adminUser ?? "admin", adminPassword,
             domainMinor, mailboxMinor, maxDomains, maxMailboxes, ct);
         TempData[result.Ok ? "Message" : "Error"] = result.Ok
             ? (IsFa ? "میل‌سرور ساخته شد. پس از آماده‌شدن، اتصال را آزمایش کنید." : "Mail server provisioned. Test it after startup.")
-            : result.Error;
+            : Err(result);
         if (result.Secret is not null) TempData["MailAdminSecret"] = result.Secret;
         return RedirectToAction(nameof(Index));
     }
@@ -114,8 +122,10 @@ public sealed class MailController(
         {
             var result = await mail.CreateDomainAsync(WorkspaceId, domain, ct);
             TempData[result.Ok ? "Message" : "Error"] = result.Ok
-                ? (IsFa ? "دامنه ایمیل ساخته شد. رکوردهای DNS پایین صفحه را تنظیم کنید." : "Mail domain created. Configure the DNS records shown below.")
-                : result.Error;
+                ? (IsFa
+                    ? "دامنه اضافه شد. رکورد TXT پایین را در DNS دامنه بگذار تا مالکیتت ثابت شود؛ به‌محض دیده شدن، دامنه فعال می‌شود و هزینه‌اش از همان موقع شروع می‌شود."
+                    : "Domain added. Publish the TXT record below to prove it is yours; it is activated, and its charge starts, as soon as the record is seen.")
+                : Err(result);
         }
         catch (CreationPaymentRequiredException ex)
         {
@@ -142,7 +152,7 @@ public sealed class MailController(
             TempData[result.Ok ? "Message" : "Error"] = result.Ok
                 ? (IsFa ? "دامنه به سرویس ایمیل ثالث متصل شد؛ رکوردهای زیر را در DNS ثبت کنید."
                     : "External email domain connected; publish the DNS records below.")
-                : result.Error;
+                : Err(result);
         }
         catch (CreationPaymentRequiredException ex)
         {
@@ -209,6 +219,57 @@ public sealed class MailController(
             : result.Error;
         return RedirectToAction(nameof(Index));
     }
+
+    /// <summary>"Check now": the same check the background verifier runs, on demand.</summary>
+    [HttpPost("domains/{id:guid}/verify")]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = Capabilities.DatabasesManage)]
+    public async Task<IActionResult> Verify(Guid id, CancellationToken ct)
+    {
+        var result = await mail.CheckDomainAsync(WorkspaceId, id, ct);
+        switch (result.Outcome)
+        {
+            case MailDomainCheckOutcome.Activated:
+                TempData["Message"] = IsFa
+                    ? "مالکیت ثابت شد و دامنه فعال است. حالا صندوق بساز و رکوردهای ایمیل پایین را اضافه کن."
+                    : "Ownership is proven and the domain is active. Create mailboxes, then add the mail records below.";
+                break;
+            case MailDomainCheckOutcome.StillPending:
+                TempData["Error"] = IsFa
+                    ? "رکورد TXT مالکیت هنوز دیده نمی‌شود. جزئیات زیر دامنه آمده؛ ثبت رکورد جدید ممکن است چند دقیقه طول بکشد."
+                    : "The ownership TXT record is not visible yet. Details are under the domain; a new record can take a few minutes to appear.";
+                break;
+            case MailDomainCheckOutcome.Checked:
+                TempData["Message"] = IsFa ? "رکوردهای DNS بررسی شد؛ نتیجه زیر دامنه آمده." : "DNS checked; the results are under the domain.";
+                break;
+            case MailDomainCheckOutcome.NotFound:
+                TempData["Error"] = IsFa ? "دامنه‌ی ایمیل پیدا نشد." : "Mail domain not found.";
+                break;
+            default:
+                TempData["Error"] = IsFa ? result.ErrorFa ?? result.Error : result.Error;
+                break;
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>The operator's on-demand look at the mail server: DNS, reverse DNS, ports.</summary>
+    [HttpPost("server/{id:guid}/check")]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = Capabilities.PlatformManage)]
+    public async Task<IActionResult> CheckServer(Guid id, [FromServices] MailServerChecks checks, CancellationToken ct)
+    {
+        var server = await db.MailServers.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (server is null) return NotFound();
+        var isLocal = await db.Servers.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.Id == server.ServerId).Select(x => x.IsLocal).FirstOrDefaultAsync(ct);
+        var lines = await checks.RunAsync(server, isLocal, ct);
+        // Only the reader's language travels: TempData is a cookie and both would roughly double it.
+        TempData["MailServerChecks"] = System.Text.Json.JsonSerializer.Serialize(
+            lines.Select(l => new MailServerCheckLine(l.Name, l.Ok, IsFa ? l.DetailFa : l.Detail)).ToList());
+        return RedirectToAction(nameof(Index));
+    }
+
+    private string? Err(MailOperationResult result) => IsFa && result.ErrorFa is not null ? result.ErrorFa : result.Error;
 
     [HttpPost("domains/{id:guid}/dns")]
     [ValidateAntiForgeryToken]

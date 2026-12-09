@@ -1,5 +1,5 @@
 Last verified: 2026-11-08
-Scope: `README.md`, `docs/overhaul/04-product-vision.md`, design specs and business rules in code at commit `b3fd974`. The stated vision is from 2026-07; the features were checked against the code.
+Scope: `README.md`, `docs/overhaul/04-product-vision.md`, design specs and business rules in code at commit `b3fd974`. The stated vision is from 2026-07; the features were checked against the code. Updated 2026-12-09 for mail-domain verification (D-033 to D-035); only the mail entries were checked against the code.
 
 # Product specification
 
@@ -44,6 +44,7 @@ Labels: [Verified], [Assumption], [Recommendation]; see [MASTER_CONTEXT.md](MAST
 - Object storage buckets on MinIO.
 - Backups: scheduled, encrypted, retained, to local disk, S3 or SFTP, with copies to Telegram or email.
 - Point-in-time recovery and read replicas for PostgreSQL.
+- Email on the customer's own domains, hosted on Stalwart (OQ-05, answered 2026-12-09). The customer adds a domain, publishes one TXT record to prove it is theirs, and the domain becomes active on its own; then the page lists the MX, SPF, DKIM and DMARC records with what DNS answers for each, checks them every 6 hours, and says when one that worked breaks. Mailboxes can be created as soon as ownership is proven, before MX is switched (D-033). The operator can run the mail server on the panel's own host, beside Traefik (D-035), and check its DNS, reverse DNS and ports from the page.
 
 ### Operations
 
@@ -82,6 +83,7 @@ Labels: [Verified], [Assumption], [Recommendation]; see [MASTER_CONTEXT.md](MAST
 | Invitations are single-use and last seven days | `README.md` |
 | Launch creates nothing before the confirm screen | `Launch/LaunchService.Confirm.cs` |
 | A protected environment needs a second approver, and auto-approves when none exists | `DeploymentEngine.cs:125` |
+| A managed mail domain costs nothing and exists only as a claim until its ownership TXT record is seen; the first workspace to prove ownership gets the name, and unproven claims are removed after 7 days | `Mail/MailPlatformService.cs` `CreateDomainAsync`, `CheckDomainAsync`, `RemoveExpiredClaimsAsync` |
 
 ## Non-goals
 
@@ -90,6 +92,6 @@ Labels: [Verified], [Assumption], [Recommendation]; see [MASTER_CONTEXT.md](MAST
 - No rewrite of the pipeline, no microservices, no Kubernetes.
 - No in-house APM.
 - No online payment gateway at present.
-- No mailbox hosting in core (though a Stalwart path exists; see OQ-05).
+- No mail engine of our own: mailboxes are Stalwart's, and Harbora builds the layer around it (OQ-05). The 2026-08 audit's "no mailbox hosting in core" is superseded.
 - No scale-to-zero functions.
 - No second panel for Simple mode.

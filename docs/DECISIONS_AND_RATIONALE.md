@@ -1,5 +1,5 @@
 Last verified: 2026-11-08
-Scope: decisions recorded in `docs/overhaul/09-architecture-decision-records.md`, `docs/superpowers/specs`, `docs/backup-sync/ARCHITECTURE.md`, code comments and round ledgers, each checked against the code at commit `b3fd974`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified.
+Scope: decisions recorded in `docs/overhaul/09-architecture-decision-records.md`, `docs/superpowers/specs`, `docs/backup-sync/ARCHITECTURE.md`, code comments and round ledgers, each checked against the code at commit `b3fd974`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified. Updated 2026-12-09 for mail-domain verification (D-033 to D-035); only the mail entries were checked against the code.
 
 # Decisions and rationale
 
@@ -260,3 +260,27 @@ Labels: [Verified], [Assumption], [Recommendation]; see [MASTER_CONTEXT.md](MAST
 - **Consequences / limitations:** A failed checkout cannot be inspected afterwards. `_uploads` and Launch's own directories are not swept.
 - **Do not change without reconsidering:** The sweep never follows a link and never leaves the work directory.
 - **Status:** Verified in code.
+
+## D-033: A mail domain is active once ownership is proven; the mail records are checked apart  (2026-12-09)
+- **Context:** A customer typed a domain and it was live in Stalwart at once, billed, and owned by that workspace everywhere. Anyone could take a name they do not own and block its real owner.
+- **Decision:** A new managed domain is a claim (`MailResourceStatus.PendingVerification`) with a random token. Nothing is created in Stalwart and nothing is charged until a TXT record `_harbora-verify.<domain>` = `harbora-verify=<token>` is seen; then the domain is created, the first hour prepaid, and other workspaces' claims on the name removed. MX, SPF, DKIM and DMARC are shown and checked after that, and do not gate activation. The owner chose this on 2026-12-09.
+- **Alternatives considered:** Active only when MX, SPF and DKIM all pass (rejected by the owner: a customer moving from another provider must create the mailboxes before switching MX, or mail bounces); no proof, as before (rejected: squatting).
+- **Consequences / limitations:** Pending claims do not take a name (a filtered unique index, `"Status" <> 4`), so several workspaces may claim one name and the first proof wins. Pending claims count against the domain limit and expire after 7 days. Existing domains were treated as proven by the migration. External-provider domains are still not checked (KI-104).
+- **Do not change without reconsidering:** Nothing is charged and nothing exists in Stalwart for an unproven claim. A lookup that did not answer never counts as missing.
+- **Status:** Verified in code (`Mail/MailPlatformService.cs` `CreateDomainAsync`, `CheckDomainAsync`; `Mail/MailDomainVerifier.cs`).
+
+## D-034: Mail DNS is asked of the zone's own nameservers, through DnsClient  (2026-12-09)
+- **Context:** .NET has no TXT or MX lookup, and nothing in the repository did one. A recursive resolver that cached "no such record" a minute before the customer added it would keep saying so for the negative TTL.
+- **Decision:** Add the `DnsClient` package (MIT) and ask the zone's authoritative nameservers directly with caching off, falling back to the system resolver when they cannot be found or do not answer.
+- **Alternatives considered:** Shelling out to `dig` (rejected: not in the panel image, and parsing text); DNS-over-HTTPS to a public resolver (rejected: sends every customer domain to a third party, and is a cache too).
+- **Consequences / limitations:** One more dependency. Only the first three nameservers are tried. Not run against real DNS in this change.
+- **Do not change without reconsidering:** A failed lookup is reported as "not checked", never as "missing".
+- **Status:** Verified in code (`Mail/MailDnsLookup.cs`).
+
+## D-035: On the panel's host, Traefik passes the mail host's HTTPS through to Stalwart  (2026-12-09)
+- **Context:** The Stalwart container published host 443 and 8080, so it could not run where Harbora's Traefik already owns 443. The owner wanted it on the Harbora server.
+- **Decision:** When the mail server's `Server.IsLocal` is true, the container publishes only 25, 465, 587 and 993. A TCP router in its own file (`/dynamic/mail.yml`) matches the mail host's SNI on `websecure` and passes TLS through to `harbora-mail:443`; Stalwart keeps its own certificate. 8080 is published only during setup, because Stalwart's wizard must be reached directly. The proxy and panel join the `harbora-mail` network; the panel manages Stalwart at `http://harbora-mail:8080`. A remote mail server is unchanged.
+- **Alternatives considered:** Terminating TLS in Traefik with an HTTP router (rejected: Stalwart's ACME and its own HTTPS listener would both need reworking, and Stalwart documents passthrough for Traefik); running mail only on a dedicated server (rejected by the owner).
+- **Consequences / limitations:** Without the PROXY protocol, HTTPS logins reach Stalwart from Traefik's address (KI-106). The route file is deleted when no local mail server is active, because Traefik rejects an empty section.
+- **Do not change without reconsidering:** SMTP and IMAP are never routed through Traefik: SPF, rate limits and auto-ban need the client's real address.
+- **Status:** Verified in code (`Mail/MailIngress.cs`, `MailPlatformService.ContainerRequest`); not run against a real Traefik.

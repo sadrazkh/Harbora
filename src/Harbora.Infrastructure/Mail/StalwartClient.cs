@@ -18,11 +18,14 @@ public sealed class StalwartClient(IHttpClientFactory clients)
         {
             ["name"] = domain,
             ["aliases"] = new Dictionary<string, object>(),
-            ["certificateManagement"] = new Dictionary<string, object> { ["@type"] = "Automatic" },
+            // Manual, not Automatic: in v0.16 an Automatic certificate needs an acmeProviderId, and a
+            // customer domain needs no certificate of its own — mail clients connect to the shared
+            // platform hostname, whose certificate the server holds.
+            ["certificateManagement"] = new Dictionary<string, object> { ["@type"] = "Manual" },
             ["dkimManagement"] = new Dictionary<string, object> { ["@type"] = "Automatic" },
             ["dnsManagement"] = new Dictionary<string, object> { ["@type"] = "Manual" },
             ["subAddressing"] = new Dictionary<string, object> { ["@type"] = "Enabled" },
-            ["isEnabled"] = true
+            ["enable"] = true
         }, ct);
 
     public Task<StalwartResult> CreateMailboxAsync(
@@ -42,7 +45,7 @@ public sealed class StalwartClient(IHttpClientFactory clients)
             ["roles"] = new Dictionary<string, object> { ["@type"] = "User" },
             ["permissions"] = new Dictionary<string, object> { ["@type"] = "Inherit" },
             ["quotas"] = quotaBytes > 0
-                ? new Dictionary<string, object> { ["Email"] = quotaBytes }
+                ? new Dictionary<string, object> { ["maxDiskQuota"] = quotaBytes }
                 : new Dictionary<string, object>(),
             ["aliases"] = new Dictionary<string, object>(),
             ["encryptionAtRest"] = new Dictionary<string, object> { ["@type"] = "Disabled" }
@@ -156,9 +159,20 @@ public sealed class StalwartClient(IHttpClientFactory clients)
         return await SendAsync(request, null, ct);
     }
 
+    /// <summary>
+    /// The management endpoint for a server base URL. Stalwart v0.16 removed the old REST
+    /// <c>/api/*</c> routes; every management object is a JMAP object served from <c>/jmap/</c>,
+    /// the same endpoint as mail. A base URL typed with <c>/jmap</c> already on it is accepted as is.
+    /// </summary>
+    internal static string EndpointFor(string baseUrl)
+    {
+        var trimmed = baseUrl.TrimEnd('/');
+        return trimmed.EndsWith("/jmap", StringComparison.OrdinalIgnoreCase) ? trimmed + "/" : trimmed + "/jmap/";
+    }
+
     private static HttpRequestMessage Request(string baseUrl, string user, string password, object payload)
     {
-        var url = baseUrl.TrimEnd('/') + "/api";
+        var url = EndpointFor(baseUrl);
         var request = new HttpRequestMessage(HttpMethod.Post, url);
         request.Headers.Authorization = new AuthenticationHeaderValue(
             "Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(user + ":" + password)));

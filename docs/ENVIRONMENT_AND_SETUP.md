@@ -1,5 +1,5 @@
 Last verified: 2026-11-08
-Scope: `README.md`, `deploy/RUNBOOK.md`, `deploy/install.sh`, `deploy/docker-compose.yml`, `Dockerfile`, `.github/workflows/ci.yml`, `src/Harbora.Web/appsettings.json` at commit `b3fd974`. The commands were read, not run, for this baseline.
+Scope: `README.md`, `deploy/RUNBOOK.md`, `deploy/install.sh`, `deploy/docker-compose.yml`, `Dockerfile`, `.github/workflows/ci.yml`, `src/Harbora.Web/appsettings.json` at commit `b3fd974`. The commands were read, not run, for this baseline. Updated 2026-12-09 for mail-domain verification (D-033 to D-035); only the mail entries were checked against the code.
 
 # Environment and setup
 
@@ -99,6 +99,16 @@ Set in `deploy/.env` and passed by `deploy/docker-compose.yml`. Lose none of the
 | `TRUSTED_PROXY_NETWORKS`, `TRUSTED_PROXY_HOPS`, `FORWARDED_CLIENT_IP_DEPTH` | private and Cloudflare ranges, `2`, `0` | Real client IP handling |
 
 Feature switches in `Features:` default to false: `Terminal`, `Backup`, `Sync`. Enabling `Backup` or `Sync` needs `deploy/backup-sync.compose.yml`. Assistant and Functions are entitlements under **Platform → Features**, not config.
+
+### Mail server on the panel's host
+
+[Verified] in code (D-035); [Assumption] not yet run on a real server. Nothing new goes in `deploy/.env`: the route is written to `mail.yml` beside `Traefik__DynamicConfigPath` (`/dynamic/mail.yml` in the shipped compose file), or to `Mail__DynamicConfigPath` if set.
+
+1. Open 25, 465, 587 and 993 in the host's firewall; 443 is already Traefik's. Ask the provider to open outbound 25 if it is blocked.
+2. Point an A record for the mail hostname (for example `mail.example.com`) at the server, and set the server's reverse DNS to that name at the provider.
+3. On `/mail`, pick the panel's own server, give the mail hostname, and leave the management URL empty (`http://harbora-mail:8080` is used).
+4. Finish Stalwart's setup wizard at `http://<server IP>:8080/admin`, then **Test & activate**; 8080 is closed again by the recreated container.
+5. Press **Check server** to see the address, reverse DNS, ports and outbound 25.
 
 ## Recovering a server
 

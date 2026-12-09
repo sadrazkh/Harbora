@@ -154,6 +154,7 @@ public class AppScopeCensusTests
         ["MailController.cs:DeleteMailbox(Guid id"] = "Same reason as CreateDomain above.",
         ["MailController.cs:DeleteDomain(Guid id"] = "Same reason as CreateDomain above.",
         ["MailController.cs:RefreshDns(Guid id"] = "Same reason as CreateDomain above.",
+        ["MailController.cs:Verify(Guid id"] = "Same reason as CreateDomain above.",
 
         ["RegistryCredentialsController.cs:Create(string registryHost"] =
             "Registry credentials are a per-workspace catalogue matched to an image by registry host "

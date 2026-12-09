@@ -1,5 +1,5 @@
 Last verified: 2026-11-08
-Scope: feature code at commit `b3fd974`, read statically; `docs/product-audit/backlog.json`; launch proof and CI of 2026-11-05. Nothing was built or run for this baseline. Short paths are under `src/Harbora.Infrastructure/`, or `src/Harbora.Web/` for `Controllers/`, `Views/` and `Scripts/`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified.
+Scope: feature code at commit `b3fd974`, read statically; `docs/product-audit/backlog.json`; launch proof and CI of 2026-11-05. Nothing was built or run for this baseline. Short paths are under `src/Harbora.Infrastructure/`, or `src/Harbora.Web/` for `Controllers/`, `Views/` and `Scripts/`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified. Updated 2026-12-09 for mail-domain verification (D-033 to D-035); only the mail entries were checked against the code.
 
 # Implementation status
 
@@ -58,7 +58,10 @@ Labels: [Verified], [Assumption], [Recommendation]; see [MASTER_CONTEXT.md](MAST
 | Managed services on a v1 node | Partial | No volume measurement; external access not wired (KI-005, KI-033) |
 | Read replicas, PITR | Done, Postgres only | `PitrSupport`, `ReplicaPipelineTests` |
 | Object storage buckets | Partial | Not billed; no suspension or balance check (KI-006) |
-| Customer mail hosting (Stalwart) | Partial | No health reconcile or cleanup on workspace removal found (KI-062) |
+| Customer mail hosting (Stalwart) | Partial | No health reconcile or cleanup on workspace removal found (KI-062); the v0.16 management contract has not met a real server (KI-105) |
+| Mail domain ownership proof, DNS records shown and checked | Done, never run | `Mail/MailPlatformService.cs` `CheckDomainAsync`, `Mail/MailDomainVerifier.cs`, `Mail/MailDnsDiagnosis.cs`; D-033. No real DNS was asked |
+| Mail server on the panel's own host, behind Traefik | Done, never run | `Mail/MailIngress.cs`; D-035, KI-106 |
+| Mail server check (address, reverse DNS, ports, outbound 25) | Done, never run | `Mail/MailServerChecks.cs`, "Check server" on `/mail` |
 | BYO SMTP, error tracking | Done, as variable injection | `Apps/EffectiveEnvironmentBuilder`; no customer sending API |
 
 ## Backups

@@ -1,5 +1,5 @@
 Last verified: 2026-11-08
-Scope: solution structure, `Program.cs`, `DependencyInjection.cs`, deploy pipeline, job queue, launch, proxy, node channel and tenancy at commit `b3fd974`, read statically. Nothing was run. Short paths such as `Deployments/DeploymentPipeline.cs` are under `src/Harbora.Infrastructure/`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified.
+Scope: solution structure, `Program.cs`, `DependencyInjection.cs`, deploy pipeline, job queue, launch, proxy, node channel and tenancy at commit `b3fd974`, read statically. Nothing was run. Short paths such as `Deployments/DeploymentPipeline.cs` are under `src/Harbora.Infrastructure/`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified. Updated 2026-12-09 for mail-domain verification (D-033 to D-035); only the mail entries were checked against the code.
 
 # Architecture
 
@@ -198,6 +198,33 @@ Source: `src/Harbora.Infrastructure/Docker/ServerEngineFactory.cs:36-79`.
 - [Verified] Route rows are the single source. `RouteCatalog` reads all enabled rows, `TraefikProxyEngine` renders one YAML file, and writes it through validation, a temporary file, a `.bak` copy and an atomic move, restoring on failure (`Proxy/TraefikProxyEngine.cs:174`).
 - [Verified] `ProxyBootRepublisher` re-applies the file at boot.
 - [Verified] Certificates are issued by Traefik through ACME. The resolver is `letsencrypt`, or `cloudflare` when a marker file exists. The panel only observes certificates (`Monitoring/CertificateWatcher.cs`).
+- [Verified] Other files in the watched `/dynamic` directory are written by their own owners, never by `TraefikProxyEngine`: `cloudflare.yml` (`Networking/CloudflarePlatformService.cs`) and, when the platform mail server runs on the panel's host, `mail.yml` (`Mail/MailIngress.cs`, D-035). `mail.yml` is the only TCP router: it passes TLS for the mail hostname through to Stalwart.
+
+### Platform mail server
+
+```mermaid
+flowchart LR
+    Client["Mail client / other mail server"]
+    Browser["Browser, JMAP client"]
+    subgraph Host["Panel host"]
+        Traefik["Traefik :443"]
+        Stalwart["harbora-mail (Stalwart)"]
+        Panel["harbora-panel"]
+        Verifier["MailDomainVerifier"]
+    end
+    DNS["Customer zone's nameservers"]
+    Client -- "25, 465, 587, 993 (published directly)" --> Stalwart
+    Browser -- "HTTPS" --> Traefik
+    Traefik -- "TCP passthrough by SNI (mail.yml)" --> Stalwart
+    Panel -- "JMAP http://harbora-mail:8080 on harbora-mail network" --> Stalwart
+    Verifier -- "TXT, MX, A (DnsClient, no cache)" --> DNS
+    Verifier --> Panel
+```
+
+Source: `Mail/MailIngress.cs`, `Mail/MailPlatformService.cs` (`ContainerRequest`, `CheckDomainAsync`), `Mail/MailDomainVerifier.cs`, `Mail/MailDnsLookup.cs`.
+
+- [Verified] A mail server on a remote server publishes 443 and 8080 itself and has no Traefik in front of it.
+- [Verified] `PanelNetworkRebinder` re-runs `MailIngress.SyncAsync` at boot, because a recreated proxy or panel container loses the `harbora-mail` network.
 
 ## Nodes
 

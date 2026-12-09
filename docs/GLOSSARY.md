@@ -1,5 +1,5 @@
 Last verified: 2026-11-08
-Scope: domain types in `src/Harbora.Domain` and terms used across the code and docs at commit `b3fd974`.
+Scope: domain types in `src/Harbora.Domain` and terms used across the code and docs at commit `b3fd974`. Updated 2026-12-09 for mail-domain verification (D-033 to D-035); only the mail entries were checked against the code.
 
 # Glossary
 
@@ -33,9 +33,11 @@ Labels: [Verified], [Assumption], [Recommendation]; see [MASTER_CONTEXT.md](MAST
 | Launch | The one-button flow from source to verified app | `Infrastructure/Launch` |
 | Ledger | The append-only list of money movements for a workspace | `BillingLedger` |
 | Legacy agent | The deprecated inbound HTTP agent | `src/Harbora.Agent` |
+| Mail domain claim | A managed mail domain waiting for its ownership token (`PendingVerification`); nothing exists in Stalwart and nothing is charged until it is proven, and it expires after 7 days | `MailDomains`, `MailPlatformService.CreateDomainAsync` |
 | Managed service | A database or broker the platform runs | `ManagedServices` |
 | Master key | The key that encrypts stored secrets | `HARBORA_MASTER_KEY`, `MasterKeyResolver` |
 | Node | A server running Node Agent v1 | `Nodes` |
+| Ownership token | The random value a customer publishes as TXT `_harbora-verify.<domain>` = `harbora-verify=<token>` to prove a mail domain is theirs | `MailDomain.VerificationToken`, `MailDnsDiagnosis` |
 | Panel | The ASP.NET Core application | `src/Harbora.Web` |
 | Panel mode | Simple or Advanced view | `Domain/Identity/PanelMode.cs` |
 | Plan | A tier of limits, rates and entitlements | `Plans` |
