@@ -1,5 +1,5 @@
 Last verified: 2026-11-08
-Scope: HTTP routes, enums, options classes, `appsettings.json`, compose file, CI workflows and subsystem code at commit `b3fd974`, read statically. Nothing was run. Short paths such as `Billing/BillingOptions.cs` are under `src/Harbora.Infrastructure/`; `Controllers/`, `Views/`, `Scripts/` and `Infrastructure/` paths are under `src/Harbora.Web/`; `Domain/` means `src/Harbora.Domain/`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified.
+Scope: HTTP routes, enums, options classes, `appsettings.json`, compose file, CI workflows and subsystem code at commit `b3fd974`, read statically. Nothing was run. Short paths such as `Billing/BillingOptions.cs` are under `src/Harbora.Infrastructure/`; `Controllers/`, `Views/`, `Scripts/` and `Infrastructure/` paths are under `src/Harbora.Web/`; `Domain/` means `src/Harbora.Domain/`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified. Updated 2026-12-09 for mail-domain verification (D-033 to D-035); only the mail entries were checked against the code.
 
 # Technical specification
 
@@ -157,6 +157,20 @@ Source: `src/Harbora.Infrastructure/Launch/`, `Verification/AppVerifier.cs`.
 - Created by `DatabaseProvisioningService.CreateAsync`, which queues `ManagedServiceEngine.ProvisionAsync`. Attaching writes an `AppManagedServices` row, and the variables apply on the next deploy.
 - Object storage: `ObjectStorageAdmin` runs `mc` in a one-off container for a per-bucket user, policy and quota.
 
+## Mail hosting
+
+Source: `src/Harbora.Infrastructure/Mail/`. One active `MailServer` runs Stalwart (`stalwartlabs/stalwart:v0.16`) in a container named `harbora-mail` on the `harbora-mail` network.
+
+- **Management**: JMAP at `{ApiBaseUrl}/jmap/` with the `urn:stalwart:jmap` capability: `x:Domain/set`, `x:Domain/get` (`dnsZoneFile`), `x:Account/set` (`StalwartClient.cs`). [Assumption] The v0.16 contract has not met a real server (KI-105).
+- **Domain states** (`MailResourceStatus`, integers, never renumbered): Provisioning 0, Ready 1, Failed 2, Deleting 3, PendingVerification 4.
+- **Domain columns added on 2026-12-09** (migration `20261209124433_MailDomainVerification`): `VerificationToken` (64), `VerifiedAt`, `DnsCheckedAt`, `NextDnsCheckAt`, `DnsPassed` (`MailDnsChecks` flags: Ownership 1, Mx 2, Spf 4, Dkim 8, Dmarc 16), `DnsDetail` (4096, the last check as compact JSON, `StoredMailDnsCheck`). The unique index on `Domain` is filtered to `"Status" <> 4`, and `(WorkspaceId, Domain)` is unique. Existing Managed+Ready rows got `VerifiedAt = CreatedAt`.
+- **Ownership**: TXT `_harbora-verify.<domain>` = `harbora-verify=<32 hex>`. `CheckDomainAsync` activates under the creation lock: creates the domain in Stalwart, stores its zone, prepays the first hour through `ResourceCreationBilling`, removes rival pending claims. A refused payment deletes the Stalwart domain and leaves the claim pending with the reason in `LastError` (English line, then Persian line; `MailText`).
+- **Checks** (`MailDnsDiagnosis`, pure): MX: the mail host is among the lowest-preference hosts. SPF: exactly one `v=spf1` record that authorises the server through `mx`, `a`, `ip4` or `ip6`; `+all` is wrong; `include` and `redirect` are not followed. DKIM: every `._domainkey` TXT in Stalwart's zone is published with the same `p=` key. DMARC: shown, never required. A lookup that did not answer is "not checked" and keeps the previous answer.
+- **Lookups** (`MailDnsLookup`, `DnsClient`): the zone's authoritative nameservers, no cache, 4 s timeout, falling back to the system resolver (D-034).
+- **Background** (`MailDomainVerifier`): every minute, up to 50 due domains; pending every 5 minutes, ready every 6 hours; skips suspended, archived and deleted workspaces; removes claims older than 7 days. Raises `AlertEvent.MailDomainActivated` (13) and `MailDomainDnsProblem` (14, when MX, SPF or DKIM that passed stops passing; once a day per domain through `AlertDedup`). Both match every alert rule.
+- **Beside Traefik** (`MailIngress`, D-035): for a local server, `/dynamic/mail.yml` (or `Mail:DynamicConfigPath`) holds a TCP router `HostSNI(<mail host>)` on `websecure` with TLS passthrough to `harbora-mail:443`. Published ports: local 25, 465, 587, 993, plus 8080 during setup or when `ApiBaseUrl` is not `http://harbora-mail:8080`; remote also 443 and 8080.
+- **Server check** (`MailServerChecks`): A/AAAA, PTR, TCP 25, 465, 587, 993, 443, outbound 25 to `gmail-smtp-in.l.google.com`; run from the panel, on demand.
+
 ## Backups: two independent systems
 
 | | Legacy engine | Backup module |
@@ -226,6 +240,7 @@ Set through `appsettings.json` or environment variables with `__` as the separat
 | `NodeAgent` | `Nodes/NodeAgentControlPlaneOptions.cs` |
 | `Storage:S3` | `Storage/ObjectStorageOptions.cs` |
 | `Traefik` | `Proxy/TraefikOptions.cs` |
+| `Mail:DynamicConfigPath` | read by `Mail/MailIngress.cs`; default `mail.yml` beside `Traefik:DynamicConfigPath` |
 | `Features` | `Terminal`, `Backup`, `Sync`, all default false |
 | `Backups:Kopia`, `Backups:Module` | `Modules/Backup/.../BackupModuleOptions.cs` |
 | `Sync:Syncthing`, `Sync:Module` | `Modules/Sync/.../SyncModuleOptions.cs` |

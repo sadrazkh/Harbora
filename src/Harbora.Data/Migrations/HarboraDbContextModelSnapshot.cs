@@ -3314,6 +3314,16 @@ namespace Harbora.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("DnsCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DnsDetail")
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<int>("DnsPassed")
+                        .HasColumnType("integer");
+
                     b.Property<string>("DnsZone")
                         .HasMaxLength(8192)
                         .HasColumnType("character varying(8192)");
@@ -3355,6 +3365,9 @@ namespace Harbora.Data.Migrations
                     b.Property<int>("Mode")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("NextDnsCheckAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ProviderObjectId")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -3368,15 +3381,28 @@ namespace Harbora.Data.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("VerificationToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Domain")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"Status\" <> 4");
 
                     b.HasIndex("MailServerId");
+
+                    b.HasIndex("NextDnsCheckAt");
+
+                    b.HasIndex("WorkspaceId", "Domain")
+                        .IsUnique();
 
                     b.HasIndex("WorkspaceId", "Status");
 

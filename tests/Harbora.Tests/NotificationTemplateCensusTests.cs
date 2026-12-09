@@ -120,6 +120,11 @@ public class NotificationTemplateCensusTests
         AlertEvent.PlatformAnnouncement => NotificationEventData.Create(evt,
             ("Title", "Scheduled maintenance"), ("Body", "The panel will be briefly unavailable tonight."),
             ("TitleFa", "تعمیرات برنامه‌ریزی‌شده"), ("BodyFa", "پنل امشب برای مدت کوتاهی در دسترس نخواهد بود.")),
+        AlertEvent.MailDomainActivated => NotificationEventData.Create(evt, ("Domain", "example.org")),
+        AlertEvent.MailDomainDnsProblem => NotificationEventData.Create(evt,
+            ("Domain", "example.org"),
+            ("Problems", "MX: Mail for example.org goes to 1 aspmx.l.google.com first."),
+            ("ProblemsFa", "MX: ایمیل‌های example.org اول به 1 aspmx.l.google.com می‌رود.")),
         _ => throw new InvalidOperationException(
             $"{evt} has no sample data yet — add a case here alongside its NotificationTemplateCatalog template.")
     };

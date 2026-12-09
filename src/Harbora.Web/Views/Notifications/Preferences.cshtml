@@ -21,6 +21,10 @@
         (AlertEvent.LowBalance, false) => "Low balance",
         (AlertEvent.PlatformAnnouncement, true) => "اعلامیه‌های پلتفرم",
         (AlertEvent.PlatformAnnouncement, false) => "Platform announcements",
+        (AlertEvent.MailDomainActivated, true) => "فعال شدن دامنه‌ی ایمیل",
+        (AlertEvent.MailDomainActivated, false) => "Mail domain activated",
+        (AlertEvent.MailDomainDnsProblem, true) => "مشکل DNS ایمیل",
+        (AlertEvent.MailDomainDnsProblem, false) => "Mail DNS problem",
         (_, true) => evt.ToString(),
         (_, false) => evt.ToString()
     };

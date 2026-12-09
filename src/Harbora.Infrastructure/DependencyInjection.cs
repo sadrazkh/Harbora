@@ -406,6 +406,18 @@ public static class DependencyInjection
         services.AddScoped<Billing.WorkspaceBudgetService>();
         services.AddScoped<Mail.StalwartClient>();
         services.AddScoped<Mail.MailPlatformService>();
+        // Mail-domain DNS: asks each zone's own nameservers, so a record just added is seen at once.
+        // Scoped, because it remembers the nameservers it found for the duration of one check.
+        services.AddScoped<Application.Abstractions.IMailDnsLookup, Mail.MailDnsLookup>();
+        services.AddScoped<Mail.MailDnsInspector>();
+        // A mail server on the panel's own host: Traefik passes its HTTPS through (/dynamic/mail.yml).
+        services.AddScoped<Mail.MailIngress>();
+        // The operator's on-demand "Check server": address, reverse DNS, mail ports, outbound 25.
+        services.AddSingleton<Mail.IMailPortProbe, Mail.TcpMailPortProbe>();
+        services.AddScoped<Mail.MailServerChecks>();
+        // Timer-driven like UptimeChecker, not a startup reconciler, so it does not need to sit above
+        // JobStartupGateOpener: it waits two minutes before its first pass and touches no jobs.
+        services.AddHostedService<Mail.MailDomainVerifier>();
         // Stopping what a workspace is running once its balance is gone, and bringing back exactly
         // what that stop took away. Registered beside the tick and, like it, scheduled by nothing
         // yet; it refuses to suspend anybody at all while Billing:Enabled is false.

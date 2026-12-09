@@ -424,8 +424,14 @@ public class HarboraDbContext : DbContext
             e.Property(x => x.ExternalSmtpHost).HasMaxLength(253);
             e.Property(x => x.DnsZone).HasMaxLength(8192);
             e.Property(x => x.LastError).HasMaxLength(2048);
-            e.HasIndex(x => x.Domain).IsUnique();
+            e.Property(x => x.VerificationToken).HasMaxLength(64);
+            e.Property(x => x.DnsDetail).HasMaxLength(4096);
+            // A name is owned by one workspace once proven; pending claims (status 4) do not count,
+            // so a workspace that types someone else's domain cannot block its real owner.
+            e.HasIndex(x => x.Domain).IsUnique().HasFilter("\"Status\" <> 4");
+            e.HasIndex(x => new { x.WorkspaceId, x.Domain }).IsUnique();
             e.HasIndex(x => new { x.WorkspaceId, x.Status });
+            e.HasIndex(x => x.NextDnsCheckAt);
             e.HasOne(x => x.MailServer).WithMany().HasForeignKey(x => x.MailServerId)
                 .OnDelete(DeleteBehavior.Restrict);
         });

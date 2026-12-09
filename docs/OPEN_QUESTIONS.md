@@ -1,5 +1,5 @@
 Last verified: 2026-11-08
-Scope: questions the code and git history cannot answer, gathered during the baseline at commit `b3fd974`, plus those still open in `docs/product-audit/18-open-questions.md`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified.
+Scope: questions the code and git history cannot answer, gathered during the baseline at commit `b3fd974`, plus those still open in `docs/product-audit/18-open-questions.md`. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified. Updated 2026-12-09 for mail-domain verification (D-033 to D-035); only the mail entries were checked against the code.
 
 # Open questions
 
@@ -20,7 +20,7 @@ This decides how urgent KI-001 to KI-004 are, and whether past charges need revi
 `ghcr.io/coollabsio/minio` is built by another project. Production stays on an old image that cannot be pulled again. **[Assumption]** Stay until the upgrade is tested on a copy (D-021).
 
 ### OQ-05: Is customer mail hosting a product?
-`docs/product-audit/20-final-recommendation.md` says never in core, yet Stalwart provisioning and billing exist. **[Assumption]** It exists and is Partial.
+Answered by the owner on 2026-12-09: yes. Stalwart stays the mail engine, and Harbora builds the customer-facing layer on it (domain ownership proof, DNS records, checks; D-033). `docs/product-audit/20-final-recommendation.md`, which said never in core, is superseded on this point.
 
 ### OQ-06: Is the AI gateway meant to be sold?
 It cannot be enabled through the product (KI-060). **[Assumption]** Preview and not sold.

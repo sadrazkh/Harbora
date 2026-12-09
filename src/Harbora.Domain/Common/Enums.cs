@@ -371,7 +371,22 @@ public enum AlertEvent
     /// worse than one more line in an inbox nobody muted on purpose.
     /// </para>
     /// </summary>
-    DeploymentPendingApproval = 12
+    DeploymentPendingApproval = 12,
+
+    /// <summary>
+    /// A mail domain proved its ownership and is now active: mailboxes can be created and its hourly
+    /// charge has started. Usually found by the background verifier while nobody is watching the page,
+    /// which is why it is worth a message. Appended, for the same reason as the members above it.
+    /// Matches every rule, like <see cref="ServiceProvisionFailed"/>: no existing checkbox fits.
+    /// </summary>
+    MailDomainActivated = 13,
+
+    /// <summary>
+    /// An active mail domain lost a DNS record mail needs (MX, SPF or DKIM) that it had at the
+    /// previous check — mail is now bouncing, going elsewhere, or landing in spam. A lookup that did
+    /// not answer never raises it. Matches every rule, for the same reason as the member above.
+    /// </summary>
+    MailDomainDnsProblem = 14
 }
 
 /// <summary>

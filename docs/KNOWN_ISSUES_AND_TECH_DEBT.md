@@ -1,5 +1,5 @@
 Last verified: 2026-11-08
-Scope: static read of the code at commit `b3fd974`, plus the round ledgers in `.superpowers/sdd`. None of these defects was reproduced by running the code. Paths are relative to `src/`, or to `src/Harbora.Infrastructure/` when they start with a subsystem folder such as `Billing/`, unless they start with another top-level folder. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified.
+Scope: static read of the code at commit `b3fd974`, plus the round ledgers in `.superpowers/sdd`. None of these defects was reproduced by running the code. Paths are relative to `src/`, or to `src/Harbora.Infrastructure/` when they start with a subsystem folder such as `Billing/`, unless they start with another top-level folder. Updated 2026-11-12 for round nine, released as 0.13.0; nothing else was re-verified. Updated 2026-12-09 for mail-domain verification (D-033 to D-035); only the mail entries were checked against the code.
 
 # Known issues and technical debt
 
@@ -74,6 +74,11 @@ The **Check** column says how far each item was confirmed:
 | KI-061 | `PeriodTokens`, `PeriodSpend` and `MonthToDateSpend` only increase; `PeriodStartedAt` has no reader or writer; usage is not billed | `AiGatewayService.cs:165-168`, `Domain/Ai/AiModel.cs:143-145` | Monthly limits become permanent | Medium | Verified |
 | KI-062 | No background health reconcile for `MailServer`, and no Stalwart cleanup on workspace removal or suspension was found | `Mail/MailPlatformService.cs`, `BillingTick.cs:701-710` | Mail keeps running for a removed tenant | Medium | Verified\* |
 | KI-063 | The function editor has both the id and `data-island`, and `main.ts` mounts both | `Harbora.Web/Views/Functions/EditFunction.cshtml:40`, `Scripts/main.ts:111-113` | Two editors mount on one element | Low | Verified\* |
+| KI-104 | An external-provider mail domain is not ownership-checked (managed ones are since D-033) | `Mail/MailPlatformService.cs` `CreateExternalDomainAsync` | Connecting one takes the name; a managed claim on it elsewhere can no longer be activated | Low | Verified |
+| KI-105 | The Stalwart v0.16 management contract (`/jmap/`, `x:Domain/set` with `enable` and `certificateManagement: Manual`, `maxDiskQuota`, Basic auth) was taken from Stalwart's documentation and source, not from a running v0.16 server | `Mail/StalwartClient.cs` | If wrong, creating domains and mailboxes fails with Stalwart's error | High until checked | Assumption |
+| KI-106 | Beside Traefik, HTTPS reaches Stalwart through a TCP passthrough without the PROXY protocol | `Mail/MailIngress.cs` | Stalwart sees Traefik's address for web and JMAP logins; its auto-ban could ban that address | Medium | Verified\* |
+| KI-107 | A mail server cannot run on a v1 node, which refuses host ports outside its 30000-32767 range | `MailPlatformService.ContainerRequest`, node agent port rule | Mail needs 25, 465, 587 and 993 | Medium | Assumption |
+| KI-108 | On a remote mail server, 8080 (Stalwart's management) stays published after setup, as it was before D-035 | `MailPlatformService.ContainerRequest` | The admin login is reachable from the Internet | Medium | Verified |
 
 ## Code and documents that disagree
 
